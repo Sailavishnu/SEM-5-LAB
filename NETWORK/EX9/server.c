@@ -113,8 +113,8 @@ int main() {
     sock = socket(AF_INET, SOCK_STREAM, 0);
     if (sock < 0) { perror("Socket error"); return 1; }
 
-    int opt = 1;
-    setsockopt(sock, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt));
+    // int opt = 1;
+    // setsockopt(sock, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt));
 
     memset(&server, 0, sizeof(server));
     server.sin_family = AF_INET;

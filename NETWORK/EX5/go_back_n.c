@@ -1,5 +1,7 @@
 #include <stdio.h>
-#include "window.h"
+
+#define MAX 50
+#define MIN(a, b) ((a) < (b) ? (a) : (b))
 
 /* window of N frames; when a frame is lost the sender goes back and resends from it */
 void goBackN(int frames, int N, int lostFrame) {
@@ -35,4 +37,28 @@ void goBackN(int frames, int N, int lostFrame) {
     printf("Frames delivered : %d\n", frames);
     printf("Total transmits  : %d\n", total);
     printf("=============================================\n\n");
+}
+
+int main(void) {
+    int n, w, lost;
+
+    printf("\n");
+    printf("No. of frames  : ");
+    scanf("%d", &n);
+    printf("Frame to lose  : ");
+    scanf("%d", &lost);
+    printf("Window size (N): ");
+    scanf("%d", &w);
+
+    if (n <= 0 || n > MAX || w <= 0 || w > n) {
+        printf("\nInvalid input configurations!\n\n");
+        return 0;
+    }
+    if (lost >= n) {
+        printf("\nInvalid lost frame number!\n\n");
+        return 0;
+    }
+
+    goBackN(n, w, lost);
+    return 0;
 }

@@ -5,12 +5,12 @@
 #include <sys/socket.h>
 
 int main() {
-    int sock, n;
+    int server_fd, n;
     char msg[1024];
-    struct sockaddr_in server;
+    struct sockaddr_in server, client;
 
-    sock = socket(AF_INET, SOCK_STREAM, 0);
-    if (sock < 0) {
+    server_fd = socket(AF_INET, SOCK_STREAM, 0);
+    if (server_fd < 0) {
         perror("Socket error");
         return 1;
     }
@@ -20,10 +20,10 @@ int main() {
     server.sin_port = htons(8080);
     server.sin_addr.s_addr = inet_addr("127.0.0.1");
 
-    if (connect(sock, (struct sockaddr *)&server,
+    if (connect(server_fd, (struct sockaddr *)&server,
                 sizeof(server)) < 0) {
         perror("Connection error");
-        close(sock);
+        close(server_fd);
         return 1;
     }
 
@@ -32,26 +32,26 @@ int main() {
 
     if (fgets(msg, sizeof(msg), stdin) == NULL) {
         printf("Input error.\n");
-        close(sock);
+        close(server_fd);
         return 1;
     }
 
-    if (send(sock, msg, strlen(msg), 0) < 0) {
+    if (send(server_fd, msg, strlen(msg), 0) < 0) {
         perror("Send error");
-        close(sock);
+        close(server_fd);
         return 1;
     }
 
-    n = recv(sock, msg, sizeof(msg) - 1, 0);
+    n = recv(server_fd, msg, sizeof(msg) - 1, 0);
     if (n <= 0) {
         printf("Server disconnected.\n");
-        close(sock);
+        close(server_fd);
         return 1;
     }
 
     msg[n] = '\0';
     printf("Echo from server: %s", msg);
 
-    close(sock);
+    close(server_fd);
     return 0;
 }

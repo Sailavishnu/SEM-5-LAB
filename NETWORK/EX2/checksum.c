@@ -1,101 +1,108 @@
 #include <stdio.h>
 #include <string.h>
-#include "ex2.h"
 
-static unsigned int bits_to_uint(const char *bits, int n) {
-    unsigned int v = 0;
-    for (int i = 0; i < n; i++)
-        v = (v << 1) | (bits[i] - '0');
-    return v;
+#define MAXB 2100
+
+/* returns 1 if s is a non-empty string of only 0s and 1s */
+int isBinary(const char *s) {
+    if (!*s)
+        return 0;
+    for (; *s; s++)
+        if (*s != '0' && *s != '1')
+            return 0;
+    return 1;
 }
 
-static void uint_to_bits(unsigned int v, int n, char *bits) {
-    for (int i = n - 1; i >= 0; i--, v >>= 1)
-        bits[i] = (v & 1) ? '1' : '0';
-    bits[n] = '\0';
-}
-
-static unsigned int mask_of(int n) {
-    return (n >= 32) ? 0xFFFFFFFFu : (1u << n) - 1;
-}
-
-/* 1's complement addition: carry out of the top bit is added back (end-around carry) */
-static unsigned int add_1s_complement(unsigned int a, unsigned int b, int n) {
-    unsigned int mask = mask_of(n), sum = a + b;
-    if (sum > mask)
-        sum = (sum & mask) + 1;
-    return sum & mask;
-}
-
-/* prints every n-bit block and returns their 1's complement sum */
-static unsigned int sum_blocks(const char *bits, int nblocks, int n) {
-    unsigned int sum = 0;
-    char block[33];
-    for (int i = 0; i < nblocks; i++) {
-        copy_bits(block, bits + i * n, n);
-        printf("  Block %d : %s\n", i + 1, block);
-        sum = add_1s_complement(sum, bits_to_uint(block, n), n);
+/* prints every n-bit block; returns their 1's complement sum (end-around carry), n <= 32 */
+unsigned long long add_blocks(const char *bits, int count, int n) {
+    unsigned long long sum = 0, mask = (1ULL << n) - 1;
+    for (int i = 0; i < count; i++) {
+        unsigned long long v = 0;
+        printf("  Block %d : %.*s\n", i + 1, n, bits + i * n);
+        for (int j = 0; j < n; j++)
+            v = (v << 1) | (bits[i * n + j] - '0');
+        sum += v;
+        if (sum > mask)
+            sum = (sum & mask) + 1;
     }
     return sum;
 }
 
-void checksum_technique(void) {
-    char input[MAX_STR], bits[MAX_BITS], transmitted[MAX_BITS], received[MAX_BITS];
-    char sum_bits[33], chk_bits[33], recovered_bits[MAX_BITS], recovered_str[MAX_STR];
-    int n, len;
-    unsigned int sum, checksum;
+void to_bits(unsigned long long v, int n, char *out) {
+    for (int i = n - 1; i >= 0; i--, v >>= 1)
+        out[i] = (v & 1) ? '1' : '0';
+    out[n] = '\0';
+}
+
+int main(void) {
+    char bits[MAXB], sent[MAXB], recv[MAXB], sbits[40], cbits[40];
+    int n, len, pos;
+    unsigned long long sum, chk, mask;
 
     printf("\n---- CHECKSUM : SENDER SIDE ----\n");
-    printf("Enter string message (or b<binary> for binary): ");
-    scanf("%s", input);
-    input_to_bits(input, bits);
+    printf("Enter the data as binary (0s and 1s): ");
+    scanf("%1000s", bits);
+    if (!isBinary(bits)) {
+        printf("Invalid input: only 0 and 1 are allowed.\n");
+        return 1;
+    }
 
-    printf("Enter block size n (0 for default n = 8): ");
+    printf("Enter block size n (0 for default n = 8, max 32): ");
     scanf("%d", &n);
     if (n <= 0)
         n = 8;
+    if (n > 32) {
+        printf("Block size too large (max 32).\n");
+        return 1;
+    }
+    mask = (1ULL << n) - 1;
 
     len = strlen(bits);
-    memset(bits + len, '0', (n - len % n) % n);   /* pad with zeros to a multiple of n */
+    memset(bits + len, '0', (n - len % n) % n);     /* pad with zeros to a multiple of n */
     len += (n - len % n) % n;
     bits[len] = '\0';
-    printf("Data (padded to multiple of %d)   : %s\n", n, bits);
+    printf("Data (padded to multiple of %d)    : %s\n", n, bits);
 
     printf("Blocks:\n");
-    sum = sum_blocks(bits, len / n, n);
-    uint_to_bits(sum, n, sum_bits);
-    printf("Sum of all blocks                : %s\n", sum_bits);
+    sum = add_blocks(bits, len / n, n);
+    to_bits(sum, n, sbits);
+    printf("Sum of all blocks                 : %s\n", sbits);
 
-    checksum = ~sum & mask_of(n);
-    uint_to_bits(checksum, n, chk_bits);
-    printf("Checksum (complement of sum)     : %s\n", chk_bits);
+    chk = ~sum & mask;
+    to_bits(chk, n, cbits);
+    printf("Checksum (complement of sum)      : %s\n", cbits);
 
-    strcpy(transmitted, bits);
-    strcat(transmitted, chk_bits);
-    printf("Data to be transmitted (data+chk) : %s\n", transmitted);
+    strcpy(sent, bits);
+    strcat(sent, cbits);
+    printf("Data to be transmitted (data+chk) : %s\n", sent);
 
     printf("\n---- CHECKSUM : RECEIVER SIDE ----\n");
-    strcpy(received, transmitted);
-    simulate_error(received);
-    printf("Received data                    : %s\n", received);
+    strcpy(recv, sent);
+    printf("\nSimulate a transmission error?\n");
+    printf("Enter bit position to flip (0 to %d), or -1 for NO error: ", (int)strlen(recv) - 1);
+    scanf("%d", &pos);
+    if (pos >= 0 && pos < (int)strlen(recv)) {
+        recv[pos] = (recv[pos] == '0') ? '1' : '0';
+        printf("Bit at position %d flipped.\n", pos);
+    } else
+        printf("No error introduced.\n");
+    printf("Received data                     : %s\n", recv);
 
     printf("Blocks (data blocks + checksum block):\n");
-    sum = sum_blocks(received, strlen(received) / n, n);
-    uint_to_bits(sum, n, sum_bits);
-    printf("Sum of all blocks                : %s\n", sum_bits);
+    sum = add_blocks(recv, strlen(recv) / n, n);
+    to_bits(sum, n, sbits);
+    printf("Sum of all blocks                 : %s\n", sbits);
 
-    checksum = ~sum & mask_of(n);
-    uint_to_bits(checksum, n, chk_bits);
-    printf("Complement of sum (result)       : %s\n", chk_bits);
+    chk = ~sum & mask;
+    to_bits(chk, n, cbits);
+    printf("Complement of sum (result)        : %s\n", cbits);
 
-    if (checksum != 0) {
-        printf("Reason : Complement of sum is NOT all zeros (%s) -> mismatch!\n", chk_bits);
+    if (chk != 0) {
+        printf("Reason : Complement of sum is NOT all zeros (%s) -> mismatch!\n", cbits);
         printf("Result : ERROR DETECTED\n");
-        return;
+        return 0;
     }
     printf("Reason : Complement of sum is all zeros -> as expected.\n");
     printf("Result : NO ERROR DETECTED\n");
-    copy_bits(recovered_bits, received, len);      /* original data length, before checksum block */
-    bits_to_str(recovered_bits, recovered_str);
-    printf("Recovered message (string)        : %s\n", recovered_str);
+    return 0;
 }

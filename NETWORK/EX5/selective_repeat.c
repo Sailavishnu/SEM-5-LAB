@@ -1,6 +1,8 @@
 #include <stdio.h>
 #include <stdlib.h>
-#include "window.h"
+
+#define MAX 50
+#define MIN(a, b) ((a) < (b) ? (a) : (b))
 
 /* only the lost packet is resent; the receiver buffers the others (acked[] marks them) */
 void selectiveRepeat(int frames, int N, int lostFrame) {
@@ -42,4 +44,28 @@ void selectiveRepeat(int frames, int N, int lostFrame) {
     printf("Total transmits  : %d\n", total);
     printf("===========================================\n\n");
     free(acked);
+}
+
+int main(void) {
+    int n, w, lost;
+
+    printf("\n");
+    printf("No. of frames  : ");
+    scanf("%d", &n);
+    printf("Frame to lose  : ");
+    scanf("%d", &lost);
+    printf("Window size (N): ");
+    scanf("%d", &w);
+
+    if (n <= 0 || n > MAX || w <= 0 || w > n) {
+        printf("\nInvalid input configurations!\n\n");
+        return 0;
+    }
+    if (lost >= n) {
+        printf("\nInvalid lost frame number!\n\n");
+        return 0;
+    }
+
+    selectiveRepeat(n, w, lost);
+    return 0;
 }
