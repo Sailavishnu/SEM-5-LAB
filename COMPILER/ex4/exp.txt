@@ -1,0 +1,145 @@
+This is a full syntax analyser (parser) for a Java-style for loop. It is two files working together. I compiled and ran them to check how they behave, so the results below are real.
+
+HOW THE TWO FILES WORK TOGETHER
+
+lexer.l reads characters and turns them into tokens (FOR, IDENTIFIER, SEMI and so on). It does not print anything. It only returns the token name.
+parser.y receives those tokens and checks whether they follow the grammar of a for loop. It answers one question: "is this a correct for loop, yes or no?"
+
+The link between them is the file y.tab.h. Yacc creates it from the %token lines. The lexer includes it, so both sides use the same token names.
+
+THE LEXER (lexer.l)
+
+It is the same as your for.l, with three changes:
+
+1. printf is replaced by return. For example "for" now does "return FOR;". This is the change I mentioned earlier, to connect it with YACC.
+2. The start condition OP is the same. It still separates ++ into PRE_INC and POST_INC, + into UPLUS and BPLUS, and - into UMINUS and BMINUS. Here the lexer gives them different token names, and the parser uses those names. This is the reason the start condition exists in a lexer-and-parser pair.
+3. %option yylineno makes Lex count lines in the variable yylineno. The parser uses it to report the line of the error.
+
+The rule <<EOF>> sets at_eof and returns 0, which tells the parser "input finished". (Flex only.)
+
+THE PARSER (parser.y), PART BY PART
+
+Part 1: C block (lines 1 to 9). It declares yylex and yyerror, and the variables yyin (the input file) and yylineno (from Lex). err_line stores the line where the error happened.
+
+Part 2: %token lines (lines 11 to 13). Every token the lexer can return must be listed here. Note that UPLUS, UMINUS, BPLUS and BMINUS are listed. (In the simpler guide file these were missing. Here they are correct.)
+
+Part 3: grammar rules. Each rule means "this thing is made of these parts". The "|" means "or". An empty alternative (nothing between | symbols) means "optional".
+
+program : for_stmt
+A program is one for loop.
+
+for_stmt : FOR LP init SEMI cond SEMI upd RP stmt
+A for loop is: for ( init ; cond ; update ) body.
+
+init : (empty) | type IDENTIFIER ASSIGN expr | IDENTIFIER ASSIGN expr
+The init part can be empty, or a declaration (int i = 0), or an assignment (i = 0).
+
+cond : (empty) | expr
+The condition can be empty or an expression.
+
+upd : (empty) | update
+The update part can be empty or an update.
+
+update : PRE_INC IDENTIFIER | PRE_DEC IDENTIFIER | IDENTIFIER POST_INC | IDENTIFIER POST_DEC | IDENTIFIER ASSIGN expr
+An update is ++i, --i, i++, i-- or i = expr.
+
+stmt : for_stmt | LB stmts RB | simple SEMI | SEMI
+The body is another for loop, a block in braces, a simple statement ending in ";", or just ";". Because stmt can be a for_stmt, loops can be nested.
+
+stmts : (empty) | stmts stmt
+A list of zero or more statements. This is left recursion: the list grows by adding one statement at a time.
+
+simple : update | type IDENTIFIER | type IDENTIFIER ASSIGN expr
+A simple statement is an update, a declaration (int x), or a declaration with a value (int x = 5).
+
+type : INT | DOUBLE | BOOLEAN_TYPE
+The three data types.
+
+The expression rules are layered:
+
+expr : logic
+logic : rel | logic LOGICAL rel
+rel : arith | arith RELOP arith
+arith : term | arith BPLUS term | arith BMINUS term
+term : IDENTIFIER | NUMBER | BOOLEAN | UPLUS term | UMINUS term | NOT term | LP expr RP
+
+Read it from the bottom. A term is the smallest piece. An arith joins terms with binary + or -. A rel compares two arith parts. A logic joins rel parts with && or ||. Lower levels bind tighter, so a + b < c && d means ((a + b) < c) && d. This is how the grammar fixes operator priority, which is why there are no %left lines. This is "Method A: rewrite the grammar" from your lex_grammar_basics file.
+
+Part 4: C code at the end.
+yyerror just stores the line number. It does not print, because main prints the final message.
+main opens the file given on the command line (or input.txt if none), then calls yyparse(). If it returns 0, the loop is correct. Otherwise it prints "Not correct" with the line number.
+
+HOW TO RUN
+
+```
+yacc -d parser.y
+lex lexer.l
+gcc y.tab.c lex.yy.c -ll -ly -o parser
+./parser input.txt
+```
+
+WHAT I TESTED
+
+```
+for (int i = 0; i < 10; i++) { boolean f = true; x = a + b; }   Correct
+for (int i = 0: i < 10; i++) { }                                 Not correct, line 1
+for (;;) ;                                                       Correct
+for (i = 0; i < 5; ++i) for (j = 0; j < 3; j++) k = 1;          Correct (nested)
+for (int i = 0; i < 10; i++) { y = -a + +b; }                    Correct (unary and binary)
+for (int i = 0; i < 10; i++) { x = a * b; }                      Not correct
+for (int i = 0; i < 10; i++) { x = 1;                            Not correct (missing })
+```
+
+THINGS TO KNOW (WEAKNESSES)
+
+1. There is no rule for * or /. The lexer does not recognise them, so they come back as UNKNOWN, and "x = a * b" gives a syntax error. If your exam question includes multiplication, add a MUL token and a "term" level above arith.
+2. The variables at_eof and yytext are declared but not really used. You can leave them out.
+3. The parser only says correct or not correct. It does not compute anything, because there are no { $$ = ... } actions.
+
+HOW TO SOLVE A SIMILAR QUESTION IN THE EXAM
+
+Question type: "Write a Lex and YACC program to check the syntax of a ___" (while loop, if-else, declaration, switch and so on).
+
+Step 1: Write two correct examples and one wrong example on paper.
+Example for a while loop:
+correct: while (i < 10) { i++; }
+correct: while (x) y = 1;
+wrong: while i < 10 { }
+
+Step 2: List the tokens. Take every word and symbol in your examples.
+WHILE, LP, RP, LB, RB, SEMI, ASSIGN, RELOP, IDENTIFIER, NUMBER, POST_INC.
+
+Step 3: Write the lexer. For each token, write a pattern and "return TOKEN;".
+Keywords before IDENTIFIER. Skip whitespace. Add start conditions only if the same symbol must be split by context (like + and ++). If the question does not mention unary or binary, you can skip OP and return one token for each symbol.
+
+Step 4: Write the grammar from big to small.
+Start with the whole thing, then split it:
+
+```
+program : while_stmt ;
+while_stmt : WHILE LP cond RP stmt ;
+cond : expr ;
+stmt : LB stmts RB | simple SEMI | SEMI | while_stmt ;
+stmts : | stmts stmt ;
+simple : IDENTIFIER ASSIGN expr | IDENTIFIER POST_INC ;
+expr : term | term RELOP term ;
+term : IDENTIFIER | NUMBER ;
+```
+
+Ask at each rule: "what is this made of?" and "is any part optional (empty) or repeated (list)?"
+
+Step 5: Declare every token in %token. Do not declare the non-terminals (program, stmt, expr and so on). Those are only on the left of rules.
+
+Step 6: Add main and yyerror.
+Use yyparse() == 0 for "correct". Print the line number if you have yylineno.
+
+Step 7: Dry-run your wrong example. Check that the grammar rejects it at the right place.
+
+Final check list before you submit:
+1. Every token returned in Lex is declared in %token.
+2. Every rule ends with a semicolon.
+3. The optional parts have an empty alternative.
+4. Keywords come before IDENTIFIER in Lex.
+5. The compile commands are written.
+
+If you tell me which statement you expect (while, if-else, declaration), I can write the full lexer and parser for it in this same style, so you can practise.

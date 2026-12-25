@@ -1,0 +1,258 @@
+
+This file is a complete lexical analyser. It reads a Java-style for loop, splits it into tokens, and prints the type of each token. It also uses one start condition, OP, to tell apart operators that look the same but mean different things.
+
+WHAT LEXICAL ANALYSIS MEANS
+
+Lexical analysis is the first phase of a compiler. It reads raw characters and groups them into tokens, which are the smallest meaningful pieces. For the text "i < 10;" the tokens are: identifier i, relational operator <, number 10, semicolon. This file does exactly that and prints one line per token.
+
+THE FILE, PART BY PART
+
+Part 1: the C block (lines 1 to 3)
+
+```
+%{
+#include <stdio.h>
+%}
+```
+
+This C code is copied as it is into the generated program. It is needed for printf.
+
+Part 2: definitions (lines 5 to 11)
+
+```
+%option noyywrap
+%s OP
+DIGIT   [0-9]
+NUMBER  {DIGIT}+(\.{DIGIT}+)?
+ID      [a-zA-Z_][a-zA-Z0-9_]*
+```
+
+1. %option noyywrap: when the input ends, just stop. No yywrap() function is needed.
+2. %s OP: declares the start condition OP (explained fully below).
+3. DIGIT, NUMBER and ID are named patterns, like variables for regular expressions.
+4. NUMBER means digits, optionally followed by a dot and more digits. It matches 10 and 3.14.
+5. ID means a letter or underscore first, then any letters, digits or underscores. It matches i, count1 and my_var.
+
+Part 3: rules (lines 15 to 55)
+
+Each rule is a pattern and an action. When the pattern matches, the action runs. The rules go in this order:
+
+1. Whitespace (spaces, tabs, new lines) is skipped, because the action is empty.
+2. Keywords: for, int, double, boolean.
+3. true and false.
+4. Numbers and identifiers.
+5. The context-dependent operators: ++, --, + and - (these use the start condition).
+6. Other operators: *, /, relational (<=, >=, ==, !=, <, >), logical (&&, ||, !) and assignment (=).
+7. Brackets and the semicolon.
+8. The catch-all "." for any unknown character.
+
+Part 4: main (lines 59 to 65)
+
+It prints a prompt, sets the state to INITIAL, and calls yylex(), which starts the scanner.
+
+WHY THE KEYWORDS COME BEFORE {ID}
+
+The word "for" matches both the "for" rule and the {ID} rule, with the same length. When the lengths tie, the first rule in the file wins. So "for" must be written first. The word "format" is different. {ID} matches 6 characters, but "for" matches only 3, so the longest match wins and "format" is an identifier. That is correct.
+
+THE START CONDITION OP, FULLY EXPLAINED
+
+The problem: the characters +, -, ++ and -- have two meanings each, depending on position.
+
+```
+x = a + b;     the + is binary plus (between two values)
+x = +b;        the + is unary plus (before a value)
+i++            the ++ is post-increment (after a variable)
+++i            the ++ is pre-increment (before a variable)
+```
+
+The lexer sees the same characters in each pair. To tell them apart, it must remember one thing: "did I just read a value?"
+
+The two states:
+
+INITIAL: I am NOT right after a value. I expect a value or an operand next. So + is unary, - is unary, ++ is pre-increment, -- is pre-decrement.
+
+OP: I just read a value (a number, an identifier, true/false, or a closing bracket). So + is binary plus, - is binary minus, ++ is post-increment, -- is post-decrement.
+
+How the state changes:
+
+1. After a value (number, identifier, true, false, or ")"): BEGIN(OP).
+2. After anything else (keywords, operators, "(", "{", "}", ";", "="): BEGIN(INITIAL).
+
+You can see this in the actions. The rules for {NUMBER}, {ID}, true/false and ")" all call BEGIN(OP). Every other rule calls BEGIN(INITIAL).
+
+How the context rules are written:
+
+```
+<INITIAL>"++"   pre-increment
+<INITIAL>"+"    unary plus
+<OP>"++"        post-increment
+<OP>"+"         binary plus
+```
+
+The <INITIAL> and <OP> prefixes mean "this rule is active only in that state".
+
+WHY %s AND NOT %x
+
+OP is inclusive (%s). So the rules with no prefix, like whitespace, keywords, numbers and identifiers, are active in both states. If you used %x, none of them would work inside OP, and you would have to repeat every rule with <OP> in front. With %s you only write prefixed rules for the few things that differ.
+
+WHY "++" WORKS CORRECTLY
+
+Both "++" and "+" match at the same place. The longest match wins, so "i++" gives "++" and not two separate "+" tokens.
+
+TRACE: for (int i = 0; i < 10; i++)
+
+| Text | State before | Rule that fires | State after |
+|------|--------------|-----------------|-------------|
+| for | INITIAL | "for" | INITIAL |
+| ( | INITIAL | "(" | INITIAL |
+| int | INITIAL | "int" | INITIAL |
+| i | INITIAL | {ID} | OP |
+| = | OP | "=" | INITIAL |
+| 0 | INITIAL | {NUMBER} | OP |
+| ; | OP | ";" | INITIAL |
+| i | INITIAL | {ID} | OP |
+| < | OP | relational rule | INITIAL |
+| 10 | INITIAL | {NUMBER} | OP |
+| ; | OP | ";" | INITIAL |
+| i | INITIAL | {ID} | OP |
+| ++ | OP | <OP>"++" prints post-increment | INITIAL |
+| ) | INITIAL | ")" | OP |
+
+I ran the file on a longer input. Here are some results:
+
+```
+x = a + -b;     gives: binary plus, then unary minus
+++i;            gives: pre-increment, then identifier i
+i++             gives: identifier i, then post-increment
+```
+
+In "a + -b", the first + comes right after the value "a", so the state is OP and it is binary. The - comes right after the +, which set the state to INITIAL, so it is unary.
+
+COMPILE AND RUN
+
+```
+lex for.l
+gcc lex.yy.c -ll -o for
+./for
+```
+
+Sample input and output:
+
+```
+for (int i = 0; i < 10; i++) {
+< keyword : for >
+< left parenthesis : ( >
+< keyword : int >
+< identifier : i >
+< assignment : = >
+< number : 0 >
+< semicolon : ; >
+< identifier : i >
+< relational operator : < >
+< number : 10 >
+< semicolon : ; >
+< identifier : i >
+< post-increment : ++ >
+< right parenthesis : ) >
+< left brace : { >
+```
+
+POINTS TO REMEMBER IN THE EXAM
+
+1. This is lexical analysis only. It prints tokens. It does not check grammar, which is the job of YACC.
+2. To connect it with YACC, replace each printf with a "return TOKEN;" (for example return FOR; or return POST_INC;).
+3. The state OP answers one question: "was the previous token a value?"
+4. Whitespace is skipped by an empty action.
+5. Rule order matters: keywords before {ID}, and specific rules before the "." catch-all.
+
+TWO SMALL WEAKNESSES YOU CAN MENTION
+
+1. After the closing brace "}", the state becomes INITIAL, so a "+" right after a "}" would be read as unary. That is fine for a for loop.
+2. A decimal number like 3.14 is read as one number, and a lone "." is reported as unknown.
+
+Do you want me to show how to change this file so it works with YACC (returning tokens instead of printing)? That is the next step toward the for-loop parser in your Yacc guide.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Think of your lex rules as a rulebook, and the state as the page you are currently on.
+
+WHAT %s AND %x MEAN
+
+Both lines are only declarations. They say "I am creating a new state with this name." The letter tells Lex how that state treats the plain rules, the ones written with no <STATE> in front.
+
+%s means inclusive ("s" like start condition, and it includes the plain rules).
+%x means exclusive (the "x" means it excludes the plain rules).
+
+THE ONE DIFFERENCE
+
+Suppose you have two kinds of rules:
+
+```
+[0-9]+          { printf("number\n"); }     plain rule, no state name
+<MYSTATE>"+"    { printf("plus\n"); }       rule belonging to MYSTATE
+```
+
+When the lexer is inside MYSTATE:
+
+With %s MYSTATE: both rules are active. The number rule still works, and the plus rule also works. It is "plain rules plus extra rules".
+
+With %x MYSTATE: only the plus rule is active. The number rule is switched off. It is "only the rules marked with this state name".
+
+A SIMPLE PICTURE
+
+%s is like adding a special page to the rulebook. You read the normal pages and the special page together.
+
+%x is like swapping to a different rulebook. The normal pages do not exist while you are in that state.
+
+WHEN TO USE WHICH
+
+Use %s when you only want to change a few rules and keep everything else working.
+Example: your for.l file. Inside state OP, you still want numbers, identifiers, brackets and whitespace to work. Only the meaning of + and - changes. So %s OP is right.
+
+Use %x when you want to ignore the normal rules completely.
+Example: inside a comment, words like "if" and "for" must NOT be treated as keywords. If you used %s, the keyword rules would still fire inside the comment. With %x COMMENT, they are switched off.
+
+Example 2: your struct point program. Inside the states NORMAL, TAG and STRUCTVAR, the plain {ID} rule must not fire, or it would clash with <NORMAL>{ID}. So %x is right.
+
+TWO SMALL FACTS
+
+1. INITIAL is the state you are in at the start. You never declare it.
+2. In an %x state, a rule needs <STATE> in front to work. If you want a rule to work in every state, write <*> in front.
+
+ONE LINE TO REMEMBER
+
+%s: the plain rules still work in this state. %x: only this state's own rules work.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

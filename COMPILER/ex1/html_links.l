@@ -8,7 +8,7 @@ int in_anchor = 0;
 
 void extractURL(char *str)
 {
-    char *start = strstr(str, "href=\"");
+    char *start = strstr(str, +"href=\"");
 
     if (start == NULL)
     {
@@ -41,6 +41,8 @@ void extractURL(char *str)
 %option noyywrap
 
 %%
+
+"<a"[^>]*"
 
 "<a"[^>]*">" {
     extractURL(yytext);

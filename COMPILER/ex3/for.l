@@ -58,8 +58,21 @@ ID      [a-zA-Z_][a-zA-Z0-9_]*
 
 int main(void)
 {
-    printf("Enter Java for loop:\n");
+    FILE * f = fopen("input.txt" , "r");
+    if(f==NULL){
+        perror("error");
+    }
+    yyin =f;
+
     BEGIN(INITIAL);
-    yylex();
+
     return 0;
 }
+
+
+
+
+
+
+
+

@@ -33,8 +33,6 @@ int main()
         n = recvfrom(s, msg, 99, 0, NULL, NULL);
 
         if (n < 0) {
-            if (errno == EAGAIN || errno == EWOULDBLOCK)
-                continue;
             perror("recvfrom");
             close(s);
             return 1;

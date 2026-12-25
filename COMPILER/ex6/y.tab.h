@@ -91,7 +91,7 @@ extern int yydebug;
 #if ! defined YYSTYPE && ! defined YYSTYPE_IS_DECLARED
 union YYSTYPE
 {
-#line 53 "parser.y"
+#line 52 "parser.y"
  char *str; int pos; void *chunk; 
 
 #line 98 "y.tab.h"

@@ -81,7 +81,7 @@ typedef struct { Quad *q; int n; } Chunk;
 
 static Quad quads[MAX];
 static int  nq = 0, tc = 0, lc = 0;
-static char pending[64] = "";              /* label waiting for next quad */
+static char pending[64] = "";            
 
 int yylex(void);
 void yyerror(const char *s) { fprintf(stderr, "Syntax error\n"); }
@@ -102,24 +102,23 @@ static char *bin(const char *op, const char *a, const char *b)
     char *t = name('t', &tc); emit(op, a, b, "%s", t); return t;
 }
 
-/* cut the increment quads so they can be pasted after the loop body */
 static Chunk *cut(int start)
 {
     Chunk *c = malloc(sizeof *c);
     c->n = nq - start;
     c->q = memcpy(malloc((c->n + 1) * sizeof(Quad)), &quads[start], c->n * sizeof(Quad));
     nq = start;
-    if (c->n) { strcpy(pending, c->q[0].label); strcpy(c->q[0].label, "-"); }   /* give label back */
+    if (c->n) { strcpy(pending, c->q[0].label); strcpy(c->q[0].label, "-"); }   
     return c;
 }
 
 static void paste(Chunk *c)
 {
-    if (c->n && *pending) { strcpy(c->q[0].label, pending); *pending = 0; }   /* pending label -> first pasted quad */
+    if (c->n && *pending) { strcpy(c->q[0].label, pending); *pending = 0; }   
     memcpy(&quads[nq], c->q, c->n * sizeof(Quad)); nq += c->n; free(c->q); free(c);
 }
 
-#line 123 "y.tab.c"
+#line 122 "y.tab.c"
 
 # ifndef YY_CAST
 #  ifdef __cplusplus
@@ -200,10 +199,10 @@ extern int yydebug;
 #if ! defined YYSTYPE && ! defined YYSTYPE_IS_DECLARED
 union YYSTYPE
 {
-#line 53 "parser.y"
+#line 52 "parser.y"
  char *str; int pos; void *chunk; 
 
-#line 207 "y.tab.c"
+#line 206 "y.tab.c"
 
 };
 typedef union YYSTYPE YYSTYPE;
@@ -649,10 +648,10 @@ static const yytype_int8 yytranslate[] =
 /* YYRLINE[YYN] -- Source line where rule number YYN was defined.  */
 static const yytype_int8 yyrline[] =
 {
-       0,    69,    69,    70,    70,    71,    71,    71,    71,    74,
-      75,    76,    79,    79,    84,    86,    90,    92,    83,    98,
-      99,   100,   101,   102,   103,   104,   105,   106,   107,   108,
-     109,   110,   111,   112,   113,   113
+       0,    68,    68,    69,    69,    70,    70,    70,    70,    73,
+      74,    75,    78,    78,    83,    85,    89,    91,    82,    97,
+      98,    99,   100,   101,   102,   103,   104,   105,   106,   107,
+     108,   109,   110,   111,   112,   112
 };
 #endif
 
@@ -1264,148 +1263,148 @@ yyreduce:
   switch (yyn)
     {
   case 9: /* assign: ID '=' expr  */
-#line 74 "parser.y"
+#line 73 "parser.y"
                   { emit("=", (yyvsp[0].str), "-", "%s", (yyvsp[-2].str)); }
-#line 1270 "y.tab.c"
+#line 1269 "y.tab.c"
     break;
 
   case 10: /* assign: ID INC  */
-#line 75 "parser.y"
+#line 74 "parser.y"
                   { emit("=", bin("+", (yyvsp[-1].str), "1"), "-", "%s", (yyvsp[-1].str)); }
-#line 1276 "y.tab.c"
+#line 1275 "y.tab.c"
     break;
 
   case 11: /* assign: ID DEC  */
-#line 76 "parser.y"
+#line 75 "parser.y"
                   { emit("=", bin("-", (yyvsp[-1].str), "1"), "-", "%s", (yyvsp[-1].str)); }
-#line 1282 "y.tab.c"
+#line 1281 "y.tab.c"
     break;
 
   case 14: /* @1: %empty  */
-#line 84 "parser.y"
+#line 83 "parser.y"
       { (yyval.str) = name('L', &lc); strcpy(pending, (yyval.str)); }
-#line 1288 "y.tab.c"
+#line 1287 "y.tab.c"
     break;
 
   case 15: /* @2: %empty  */
-#line 86 "parser.y"
+#line 85 "parser.y"
       { char *body = name('L', &lc);  (yyval.str) = name('L', &lc);                /* 8: Lend  */
         emit("if",   (yyvsp[-1].str), "-", "goto %s", body);
         emit("goto", "-", "-", "goto %s", (yyval.str));
         strcpy(pending, body); }
-#line 1297 "y.tab.c"
+#line 1296 "y.tab.c"
     break;
 
   case 16: /* @3: %empty  */
-#line 90 "parser.y"
+#line 89 "parser.y"
       { (yyval.pos) = nq; }
-#line 1303 "y.tab.c"
+#line 1302 "y.tab.c"
     break;
 
   case 17: /* @4: %empty  */
-#line 92 "parser.y"
+#line 91 "parser.y"
       { (yyval.chunk) = cut((yyvsp[-2].pos)); }
-#line 1309 "y.tab.c"
+#line 1308 "y.tab.c"
     break;
 
   case 18: /* for_stmt: FOR '(' opt_assign ';' @1 expr ';' @2 @3 opt_assign ')' @4 stmt  */
-#line 94 "parser.y"
+#line 93 "parser.y"
       { paste((yyvsp[-1].chunk)); emit("goto", "-", "-", "goto %s", (yyvsp[-8].str)); strcpy(pending, (yyvsp[-5].str)); }
-#line 1315 "y.tab.c"
+#line 1314 "y.tab.c"
     break;
 
   case 19: /* expr: expr '+' expr  */
-#line 98 "parser.y"
+#line 97 "parser.y"
                     { (yyval.str) = bin("+",  (yyvsp[-2].str), (yyvsp[0].str)); }
-#line 1321 "y.tab.c"
+#line 1320 "y.tab.c"
     break;
 
   case 20: /* expr: expr '-' expr  */
-#line 99 "parser.y"
+#line 98 "parser.y"
                     { (yyval.str) = bin("-",  (yyvsp[-2].str), (yyvsp[0].str)); }
-#line 1327 "y.tab.c"
+#line 1326 "y.tab.c"
     break;
 
   case 21: /* expr: expr '*' expr  */
-#line 100 "parser.y"
+#line 99 "parser.y"
                     { (yyval.str) = bin("*",  (yyvsp[-2].str), (yyvsp[0].str)); }
-#line 1333 "y.tab.c"
+#line 1332 "y.tab.c"
     break;
 
   case 22: /* expr: expr '/' expr  */
-#line 101 "parser.y"
+#line 100 "parser.y"
                     { (yyval.str) = bin("/",  (yyvsp[-2].str), (yyvsp[0].str)); }
-#line 1339 "y.tab.c"
+#line 1338 "y.tab.c"
     break;
 
   case 23: /* expr: expr '%' expr  */
-#line 102 "parser.y"
+#line 101 "parser.y"
                     { (yyval.str) = bin("%",  (yyvsp[-2].str), (yyvsp[0].str)); }
-#line 1345 "y.tab.c"
+#line 1344 "y.tab.c"
     break;
 
   case 24: /* expr: expr '<' expr  */
-#line 103 "parser.y"
+#line 102 "parser.y"
                     { (yyval.str) = bin("<",  (yyvsp[-2].str), (yyvsp[0].str)); }
-#line 1351 "y.tab.c"
+#line 1350 "y.tab.c"
     break;
 
   case 25: /* expr: expr '>' expr  */
-#line 104 "parser.y"
+#line 103 "parser.y"
                     { (yyval.str) = bin(">",  (yyvsp[-2].str), (yyvsp[0].str)); }
-#line 1357 "y.tab.c"
+#line 1356 "y.tab.c"
     break;
 
   case 26: /* expr: expr LE expr  */
-#line 105 "parser.y"
+#line 104 "parser.y"
                     { (yyval.str) = bin("<=", (yyvsp[-2].str), (yyvsp[0].str)); }
-#line 1363 "y.tab.c"
+#line 1362 "y.tab.c"
     break;
 
   case 27: /* expr: expr GE expr  */
-#line 106 "parser.y"
+#line 105 "parser.y"
                     { (yyval.str) = bin(">=", (yyvsp[-2].str), (yyvsp[0].str)); }
-#line 1369 "y.tab.c"
+#line 1368 "y.tab.c"
     break;
 
   case 28: /* expr: expr EQ expr  */
-#line 107 "parser.y"
+#line 106 "parser.y"
                     { (yyval.str) = bin("==", (yyvsp[-2].str), (yyvsp[0].str)); }
-#line 1375 "y.tab.c"
+#line 1374 "y.tab.c"
     break;
 
   case 29: /* expr: expr NE expr  */
-#line 108 "parser.y"
+#line 107 "parser.y"
                     { (yyval.str) = bin("!=", (yyvsp[-2].str), (yyvsp[0].str)); }
-#line 1381 "y.tab.c"
+#line 1380 "y.tab.c"
     break;
 
   case 30: /* expr: expr AND expr  */
-#line 109 "parser.y"
+#line 108 "parser.y"
                     { (yyval.str) = bin("&&", (yyvsp[-2].str), (yyvsp[0].str)); }
-#line 1387 "y.tab.c"
+#line 1386 "y.tab.c"
     break;
 
   case 31: /* expr: expr OR expr  */
-#line 110 "parser.y"
+#line 109 "parser.y"
                     { (yyval.str) = bin("||", (yyvsp[-2].str), (yyvsp[0].str)); }
-#line 1393 "y.tab.c"
+#line 1392 "y.tab.c"
     break;
 
   case 32: /* expr: NOT expr  */
-#line 111 "parser.y"
+#line 110 "parser.y"
                     { (yyval.str) = bin("!",  (yyvsp[0].str), "-"); }
-#line 1399 "y.tab.c"
+#line 1398 "y.tab.c"
     break;
 
   case 33: /* expr: '(' expr ')'  */
-#line 112 "parser.y"
+#line 111 "parser.y"
                     { (yyval.str) = (yyvsp[-1].str); }
-#line 1405 "y.tab.c"
+#line 1404 "y.tab.c"
     break;
 
 
-#line 1409 "y.tab.c"
+#line 1408 "y.tab.c"
 
       default: break;
     }
@@ -1598,16 +1597,15 @@ yyreturnlab:
   return yyresult;
 }
 
-#line 116 "parser.y"
+#line 115 "parser.y"
 
 
 int main(void)
 {
     if (!(yyin = fopen("input.txt", "r"))) { puts("Could not open input.txt"); return 1; }
     if (yyparse()) return 1;
-    if (*pending) emit("-", "-", "-", "-");            /* label at the very end */
-
-    /* renumber temps t1,t2,... in order of appearance */
+    if (*pending) emit("-", "-", "-", "-");            
+    
     char seen[MAX * 3][LEN]; int n = 0;
     for (int i = 0; i < nq; i++)
         for (int k = 0; k < 3; k++) {

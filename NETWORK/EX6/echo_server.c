@@ -11,7 +11,7 @@ int main() {
     socklen_t len = sizeof(client);
 
     server = socket(AF_INET, SOCK_STREAM, 0);
-    if (server < 0) {
+    if (server < 0z) {
         perror("Socket error");
         return 1;
     }
